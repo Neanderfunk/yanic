@@ -302,6 +302,11 @@ func (nodes *Nodes) readIfaces(nodeinfo *data.Nodeinfo, neighbours *data.Neighbo
 		if addr == "" {
 			continue
 		}
+		// Lokaler Zusatz (Neanderfunk): beim Neuaufbau (warning nur bei Update
+		// gesetzt) gewinnt der aktuellere Knoten, siehe gemeinsame_mac.go
+		if !warning && nodes.macBehalten(addr, nodeID) {
+			continue
+		}
 		updateIface("nodeID", addr, nodes.ifaceToNodeID, nodeID, warning)
 	}
 

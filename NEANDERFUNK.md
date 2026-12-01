@@ -22,6 +22,7 @@ nachziehen.
 | CPU-steal | `statistics.stat.cpu.steal` (Supernodes, mesh-announce) als `stat.cpu.steal`; fehlt es, wie bei Gluon, wird nichts geschrieben |
 | domainhelper | `statistics.neanderfunk.domainhelper` (neanderfunk-domainhelper 0.12) als eigene Messungen `nf_domainhelper_last_switch` (Feld `time`, Tags `from`/`to`/`how`), `_bridge`, `_follow`, `_island`; nur geschrieben, solange der Knoten den Teil meldet. Tolerant gelesen: ein Teil mit falschem Typ faellt einzeln weg |
 | Filter site_or_domain | Liste von Codes: durch kommt, wessen site_code darin steht, oder wer einen site_code hat und dessen domain_code darin steht. Alte Single-Domain-Knoten (`nef-10_wlf`) und Multi-Domain-Knoten (`ffnef` + `10_wlf`) landen so in derselben Ortsausgabe, Supernodes (nur domain_code) nicht. Veraendert den Knoten nicht, anders als domain_as_site |
+| Gemeinsame MAC | Melden mehrere Knoten dieselbe MAC (Domaininstanzen der Supernodes, seit 04.11.2026 `02:ca:ff:ee:<NN>:00` auf allen), behaelt sie beim Neuaufbau der Zuordnung (Start, jede Ausgabe) der aktuellere Knoten: online vor offline, dann zuletzt gesehen. Vorher gewann in Go-Map-Reihenfolge eine zufaellige Instanz, Gateway und Verbindung zeigten auf Instanzen, die seit Tagen offline waren. Eine frische Antwort setzt die MAC weiter sofort |
 
 Die drei Commits zu den Accesspoints gehören zu
 [Neanderfunk/unifi_respondd](https://github.com/Neanderfunk/unifi_respondd):
