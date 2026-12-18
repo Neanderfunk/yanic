@@ -177,13 +177,19 @@ type NeanderfunkDomainHelper struct {
 
 // NeanderfunkDHBridge: Domainbruecke am Kabel. State bridge (gesehen, bleibt,
 // Grund in Note) oder cut (getrennt); Domain und Node sind der fremde Nachbar.
+//
+// Ab neanderfunk-domainhelper 0.17 (Feed 2e79096) dazu OwnVPN und PeerUplink
+// nach jeder Bewertung: beide true heisst echte Bruecke, zwei Supernodes
+// sehen sich potentiell. Fehlen bei note neu und alter Firmware.
 type NeanderfunkDHBridge struct {
-	State  string   `json:"state,omitempty"`
-	Where  string   `json:"where,omitempty"`
-	Domain string   `json:"domain,omitempty"`
-	Node   string   `json:"node,omitempty"`
-	Note   string   `json:"note,omitempty"`
-	Age    *float64 `json:"age,omitempty"`
+	State      string   `json:"state,omitempty"`
+	Where      string   `json:"where,omitempty"`
+	Domain     string   `json:"domain,omitempty"`
+	Node       string   `json:"node,omitempty"`
+	Note       string   `json:"note,omitempty"`
+	Age        *float64 `json:"age,omitempty"`
+	OwnVPN     *bool    `json:"own_vpn,omitempty"`
+	PeerUplink *bool    `json:"peer_uplink,omitempty"`
 }
 
 // NeanderfunkDHFollow: das Netz kommt aus Domain, Regel R1 (Kabel) oder R2
@@ -201,11 +207,14 @@ type NeanderfunkDHIsland struct {
 }
 
 // NeanderfunkDHLastSwitch: letzter Domainwechsel, How ist follow-R1,
-// follow-R2, island, lan_switch oder nodeplacer
+// follow-R2, island, lan_switch oder nodeplacer. Via (ab domainhelper 0.17):
+// Schnittstelle, ueber die der Wechsel ausgeloest wurde (br-wan,
+// br-mesh_other, mesh0, ...), fehlt bei nodeplacer und alten Wechseln.
 type NeanderfunkDHLastSwitch struct {
 	From string   `json:"from,omitempty"`
 	To   string   `json:"to,omitempty"`
 	How  string   `json:"how,omitempty"`
+	Via  string   `json:"via,omitempty"`
 	Time *float64 `json:"time,omitempty"`
 }
 

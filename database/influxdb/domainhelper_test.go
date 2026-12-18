@@ -67,3 +67,27 @@ func TestDomainHelperTolerant(t *testing.T) {
 	assert.Empty(z["nf_domainhelper_bridge"])
 	assert.Empty(z["nf_domainhelper_island"])
 }
+
+// Ab domainhelper 0.17: via am Wechsel, own_vpn und peer_uplink an der
+// Bruecke; fehlen sie (alte Firmware, note neu), gibt es keinen Tag
+func TestDomainHelper017(t *testing.T) {
+	assert := assert.New(t)
+	z := punkte(t, `{"node_id":"deadbeef","neanderfunk":{"domainhelper":{
+ "bridge":{"state":"bridge","where":"lan3","domain":"12_dusuk","node":"aaaaaaaaaaa1","note":"locate","age":90,
+           "own_vpn":true,"peer_uplink":false},
+ "last_switch":{"from":"21_dias","to":"23_dusuks","how":"follow-R2","via":"br-wan","time":1795300000}}}}`)
+	assert.Len(z["nf_domainhelper_bridge"], 1)
+	tg := z["nf_domainhelper_bridge"][0].Tags()
+	assert.Equal("true", tg["own_vpn"])
+	assert.Equal("false", tg["peer_uplink"])
+	assert.Equal("br-wan", z["nf_domainhelper_last_switch"][0].Tags()["via"])
+
+	z = punkte(t, `{"node_id":"deadbeef","neanderfunk":{"domainhelper":{
+ "bridge":{"state":"bridge","where":"lan3","domain":"12_dusuk","note":"neu","age":5},
+ "last_switch":{"from":"21_dias","to":"05_mon","how":"nodeplacer","time":1795300000}}}}`)
+	tg = z["nf_domainhelper_bridge"][0].Tags()
+	_, da := tg["own_vpn"]
+	assert.False(da)
+	_, da = z["nf_domainhelper_last_switch"][0].Tags()["via"]
+	assert.False(da)
+}

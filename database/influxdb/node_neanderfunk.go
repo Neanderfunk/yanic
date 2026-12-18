@@ -19,8 +19,9 @@ package influxdb
 //                nf.ddhcpd.roaming.*, .dhcp.*, .conflicts.*
 //                                                 Zaehler seit Start des Daemons
 //                nf.clients_ipv4.total/ddhcpd     Momentaufnahme
-//   nf_domainhelper_last_switch  time (Unix-Zeit vom Knoten)  Tags from, to, how
-//   nf_domainhelper_bridge  age    Tags state, where, peer_domain, peer_node, note
+//   nf_domainhelper_last_switch  time (Unix-Zeit vom Knoten)  Tags from, to, how, via
+//   nf_domainhelper_bridge  age    Tags state, where, peer_domain, peer_node, note,
+//                                  own_vpn, peer_uplink ("true"/"false", ab 0.17)
 //   nf_domainhelper_follow  age, wait                       Tags follow_domain, rule
 //   nf_domainhelper_island  age
 //                (domainhelper: nur solange der Knoten den Teil meldet)
@@ -31,6 +32,7 @@ package influxdb
 // system.mem_available doppelt memory.available und bleibt weg.
 
 import (
+	"strconv"
 	"time"
 
 	models "github.com/influxdata/influxdb1-client/models"
@@ -58,6 +60,14 @@ func mitTags(tags models.Tags, werte map[string]string) models.Tags {
 		}
 	}
 	return tg
+}
+
+// wahr: "true"/"false" fuer einen Tag, "" (kein Tag), wenn nicht gemeldet
+func wahr(b *bool) string {
+	if b == nil {
+		return ""
+	}
+	return strconv.FormatBool(*b)
 }
 
 func setze(fields models.Fields, name string, wert *float64) {
@@ -178,13 +188,14 @@ func (conn *Connection) nfPoints(nf *data.NeanderfunkStatistics, tags models.Tag
 func (conn *Connection) nfDomainHelper(dh *data.NeanderfunkDomainHelper, tags models.Tags, t time.Time) {
 	if ls := dh.LastSwitch; ls != nil && ls.Time != nil {
 		conn.addPoint(MeasurementNFDHSwitch,
-			mitTags(tags, map[string]string{"from": ls.From, "to": ls.To, "how": ls.How}),
+			mitTags(tags, map[string]string{"from": ls.From, "to": ls.To, "how": ls.How, "via": ls.Via}),
 			models.Fields{"time": *ls.Time}, t)
 	}
 	if b := dh.Bridge; b != nil && b.Age != nil {
 		conn.addPoint(MeasurementNFDHBridge,
 			mitTags(tags, map[string]string{"state": b.State, "where": b.Where,
-				"peer_domain": b.Domain, "peer_node": b.Node, "note": b.Note}),
+				"peer_domain": b.Domain, "peer_node": b.Node, "note": b.Note,
+				"own_vpn": wahr(b.OwnVPN), "peer_uplink": wahr(b.PeerUplink)}),
 			models.Fields{"age": *b.Age}, t)
 	}
 	if f := dh.Follow; f != nil {
