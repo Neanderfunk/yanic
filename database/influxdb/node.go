@@ -181,6 +181,13 @@ func (conn *Connection) InsertNode(node *runtime.Node) {
 		tags.SetString("frequency"+suffix, strconv.Itoa(int(airtime.Frequency)))
 	}
 
+	// Neanderfunk: Abweichung der Knotenuhr in Sekunden (Knoten minus
+	// Empfang), positiv = Knoten geht vor. Die Antwort kann bis zu 10 s
+	// verzoegert sein (respondd -t 10), kleine Werte sagen also nichts.
+	if u := stats.Time; u != nil && u.Gueltig {
+		fields["time.offset"] = u.Wert - float64(time.UnixMilli())/1000
+	}
+
 	// Neanderfunk-Erweiterung (lokaler Patch), vor dem Schreiben des Knotens
 	nf := stats.Neanderfunk
 	if nf != nil {

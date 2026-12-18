@@ -122,6 +122,11 @@ func (conn *Connection) InsertNode(node *runtime.Node) {
 		// total is the sum of all protocols
 		p.AddField("neighbours.total", batadv+babel+lldp)
 	}
+	// Neanderfunk: Abweichung der Knotenuhr, wie database/influxdb
+	if u := stats.Time; u != nil && u.Gueltig {
+		p.AddField("time.offset", u.Wert-float64(time.UnixMilli())/1000)
+	}
+
 	if procstat := stats.ProcStats; procstat != nil {
 		p.AddField("stat.cpu.user", procstat.CPU.User)
 		p.AddField("stat.cpu.nice", procstat.CPU.Nice)

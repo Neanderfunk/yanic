@@ -237,3 +237,30 @@ func (d *NeanderfunkDomainHelper) UnmarshalJSON(b []byte) error {
 	}
 	return nil
 }
+
+// Uhrzeit ist statistics.time: die Uhr des Knotens als Unix-Zeit (Gluon
+// gluon-respondd, mesh-announce). Tolerant gelesen: ist es keine Zahl, bleibt
+// Gueltig false, statt das Einlesen der ganzen Statistik scheitern zu lassen.
+// Kein *float64, weil der Decoder den Zeiger vor UnmarshalJSON anlegt; ein
+// ungueltiger Wert saehe sonst aus wie die Uhrzeit 0.
+type Uhrzeit struct {
+	Wert    float64
+	Gueltig bool
+}
+
+// UnmarshalJSON liest nur Zahlen, siehe Uhrzeit
+func (u *Uhrzeit) UnmarshalJSON(b []byte) error {
+	var f float64
+	if json.Unmarshal(b, &f) == nil {
+		u.Wert, u.Gueltig = f, true
+	}
+	return nil
+}
+
+// MarshalJSON schreibt die Zahl zurueck (Zustandsdatei), ungueltig als null
+func (u Uhrzeit) MarshalJSON() ([]byte, error) {
+	if !u.Gueltig {
+		return []byte("null"), nil
+	}
+	return json.Marshal(u.Wert)
+}

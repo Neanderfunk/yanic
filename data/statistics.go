@@ -19,7 +19,9 @@ type Statistics struct {
 	GatewayIPv6    string  `json:"gateway6,omitempty"`
 	GatewayNexthop string  `json:"gateway_nexthop,omitempty"`
 	GatewayTQ      float64 `json:"gateway_tq,omitempty"`
-	Processes      struct {
+	// Neanderfunk: Uhr des Knotens (Unix-Zeit), siehe Uhrzeit
+	Time      *Uhrzeit `json:"time,omitempty"`
+	Processes struct {
 		Total   uint32 `json:"total"`
 		Running uint32 `json:"running"`
 	} `json:"processes,omitempty"`
