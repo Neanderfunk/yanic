@@ -91,3 +91,21 @@ func TestDomainHelper017(t *testing.T) {
 	_, da = z["nf_domainhelper_last_switch"][0].Tags()["via"]
 	assert.False(da)
 }
+
+// Supernodes: foreign_gateways je fremde Domain, dazu die Summe; {} ist 0,
+// fehlt das Feld, wird nichts geschrieben
+func TestForeignGateways(t *testing.T) {
+	assert := assert.New(t)
+	z := punkte(t, `{"node_id":"f2beef002101","neanderfunk":{"foreign_gateways":{"12":1,"13":2,"x":"y"}}}`)
+	assert.Len(z["nf_foreign_gateways"], 2)
+	f, _ := z["nf_foreign_gateways_sum"][0].Fields()
+	assert.EqualValues(3, f["count"])
+
+	z = punkte(t, `{"node_id":"f2beef002101","neanderfunk":{"foreign_gateways":{}}}`)
+	assert.Empty(z["nf_foreign_gateways"])
+	f, _ = z["nf_foreign_gateways_sum"][0].Fields()
+	assert.EqualValues(0, f["count"])
+
+	z = punkte(t, `{"node_id":"f2beef002101","neanderfunk":{"system":{}}}`)
+	assert.Empty(z["nf_foreign_gateways_sum"])
+}

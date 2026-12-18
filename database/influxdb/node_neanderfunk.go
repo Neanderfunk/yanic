@@ -25,6 +25,8 @@ package influxdb
 //   nf_domainhelper_follow  age, wait                       Tags follow_domain, rule
 //   nf_domainhelper_island  age
 //                (domainhelper: nur solange der Knoten den Teil meldet)
+//   nf_foreign_gateways  count  Tag peer_domain (Supernode-Instanzen, je fremde Domain)
+//   nf_foreign_gateways_sum  count  Summe; 0 bei {}, fehlt, wenn die Abfrage scheiterte
 //   nf_nodeplacer  enabled (0/1), attempts, last_manifest_date (Unix-Zeit)
 //                Tag target (nodeinfo.software.nodeplacer, nur gesetzte Felder)
 //
@@ -49,6 +51,8 @@ const (
 	MeasurementNFDHFollow    = "nf_domainhelper_follow"
 	MeasurementNFDHIsland    = "nf_domainhelper_island"
 	MeasurementNFNodeplacer  = "nf_nodeplacer"
+	MeasurementNFForeignGW   = "nf_foreign_gateways"
+	MeasurementNFForeignSum  = "nf_foreign_gateways_sum"
 )
 
 // mitTags haengt nicht-leere Werte als Tags an eine Kopie
@@ -179,6 +183,15 @@ func (conn *Connection) nfPoints(nf *data.NeanderfunkStatistics, tags models.Tag
 
 	if dh := nf.DomainHelper; dh != nil {
 		conn.nfDomainHelper(dh, tags, t)
+	}
+	if fg := nf.ForeignGateways; fg != nil {
+		summe := 0.0
+		for dom, n := range *fg {
+			conn.addPoint(MeasurementNFForeignGW, mitTags(tags, map[string]string{"peer_domain": dom}),
+				models.Fields{"count": n}, t)
+			summe += n
+		}
+		conn.addPoint(MeasurementNFForeignSum, tags, models.Fields{"count": summe}, t)
 	}
 }
 

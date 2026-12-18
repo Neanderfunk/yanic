@@ -25,6 +25,32 @@ type NeanderfunkStatistics struct {
 	DDHCPD       *NeanderfunkDDHCPD       `json:"ddhcpd,omitempty"`
 	ClientsIPv4  *NeanderfunkClientsIPv4  `json:"clients_ipv4,omitempty"`
 	DomainHelper *NeanderfunkDomainHelper `json:"domainhelper,omitempty"`
+	// Supernode-Instanzen (sn-ansible 31f285d): Gateways fremder Domains in
+	// batctl gwl, Schluessel Domainnummer, Wert Anzahl. {} heisst keine
+	// Bruecke, fehlt das Feld, ist die Abfrage gescheitert (nicht 0).
+	ForeignGateways *NeanderfunkForeignGateways `json:"foreign_gateways,omitempty"`
+}
+
+// NeanderfunkForeignGateways: fremde Domain -> Anzahl Gateways. Tolerant
+// gelesen: Eintraege, die keine Zahl sind, fallen einzeln weg; ein leeres
+// Objekt bleibt ein leeres, nicht nil.
+type NeanderfunkForeignGateways map[string]float64
+
+// UnmarshalJSON liest tolerant, siehe NeanderfunkForeignGateways
+func (f *NeanderfunkForeignGateways) UnmarshalJSON(b []byte) error {
+	var roh map[string]json.RawMessage
+	if json.Unmarshal(b, &roh) != nil {
+		return nil
+	}
+	m := NeanderfunkForeignGateways{}
+	for k, w := range roh {
+		var n float64
+		if json.Unmarshal(w, &n) == nil {
+			m[k] = n
+		}
+	}
+	*f = m
+	return nil
 }
 
 // NeanderfunkSystem ist statistics.neanderfunk.system
