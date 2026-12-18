@@ -24,6 +24,8 @@ package influxdb
 //   nf_domainhelper_follow  age, wait                       Tags follow_domain, rule
 //   nf_domainhelper_island  age
 //                (domainhelper: nur solange der Knoten den Teil meldet)
+//   nf_nodeplacer  enabled (0/1), attempts, last_manifest_date (Unix-Zeit)
+//                Tag target (nodeinfo.software.nodeplacer, nur gesetzte Felder)
 //
 // Fehlt ein Wert, wird er nicht geschrieben (nicht als 0).
 // system.mem_available doppelt memory.available und bleibt weg.
@@ -44,6 +46,7 @@ const (
 	MeasurementNFDHBridge    = "nf_domainhelper_bridge"
 	MeasurementNFDHFollow    = "nf_domainhelper_follow"
 	MeasurementNFDHIsland    = "nf_domainhelper_island"
+	MeasurementNFNodeplacer  = "nf_nodeplacer"
 )
 
 // mitTags haengt nicht-leere Werte als Tags an eine Kopie
@@ -196,4 +199,24 @@ func (conn *Connection) nfDomainHelper(dh *data.NeanderfunkDomainHelper, tags mo
 	if i := dh.Island; i != nil && i.Age != nil {
 		conn.addPoint(MeasurementNFDHIsland, tags.Clone(), models.Fields{"age": *i.Age}, t)
 	}
+}
+
+// nfNodeplacer schreibt nodeinfo.software.nodeplacer. So sieht die Karte, ob
+// ein Knoten in 25_hvb das Manifest gelesen hat, welches Ziel darin stand und
+// wie oft er es versucht hat, also ob er im Wechsel feststeckt.
+func (conn *Connection) nfNodeplacer(np *data.NeanderfunkNodeplacer, tags models.Tags, t time.Time) {
+	f := models.Fields{}
+	if np.Enabled != nil {
+		if *np.Enabled {
+			f["enabled"] = 1.0
+		} else {
+			f["enabled"] = 0.0
+		}
+	}
+	setze(f, "attempts", np.Attempts)
+	setze(f, "last_manifest_date", np.LastManifestDate)
+	if len(f) == 0 {
+		return
+	}
+	conn.addPoint(MeasurementNFNodeplacer, mitTags(tags, map[string]string{"target": np.Target}), f, t)
 }

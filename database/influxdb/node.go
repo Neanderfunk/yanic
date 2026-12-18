@@ -199,6 +199,9 @@ func (conn *Connection) InsertNode(node *runtime.Node) {
 	if nf != nil {
 		conn.nfPoints(nf, tags, time)
 	}
+	if ni := node.Nodeinfo; ni != nil && ni.Software.Nodeplacer != nil {
+		conn.nfNodeplacer(ni.Software.Nodeplacer, tags, time)
+	}
 
 	// Add DHCP statistics
 	if dhcp := stats.DHCP; dhcp != nil {

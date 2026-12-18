@@ -89,6 +89,8 @@ type Software struct {
 		PublicKey string `json:"public_key,omitempty"`
 		Version   string `json:"version,omitempty"`
 	} `json:"wireguard,omitempty"`
+	// Neanderfunk: nodeinfo.software.nodeplacer, siehe NeanderfunkNodeplacer
+	Nodeplacer *NeanderfunkNodeplacer `json:"nodeplacer,omitempty"`
 }
 
 // Hardware struct
