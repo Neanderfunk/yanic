@@ -82,6 +82,7 @@ func (res *Response) parse(customFields []CustomFieldConfig) (*data.ResponseData
 	// Unmarshal
 	rdata := &data.ResponseData{}
 	err = json.Unmarshal(jsonData, rdata)
+	rdata.Bereinigen()
 
 	rdata.CustomFields = make(map[string]interface{})
 	if len(customFields) == 0 {

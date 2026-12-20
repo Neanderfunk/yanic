@@ -322,8 +322,11 @@ func (coll *Collector) saveResponse(addr *net.UDPAddr, res *data.ResponseData) {
 		nodeID = val.NodeID
 	}
 
-	// Check length of nodeID
-	if len(nodeID) != 12 {
+	// Check length of nodeID. Neanderfunk: nur 12 Hexziffern, klein. Sonst
+	// liessen sich beliebig viele Knoten erfinden, die das Service-Menue
+	// (prueft auf Hex) nicht mehr loeschen kann; im Feld gibt es keine
+	// anderen (gemessen 20.12.2026 ueber alle Instanzen auf map6).
+	if !nodeIDOK(nodeID) {
 		log.WithFields(map[string]interface{}{
 			"node_id": nodeID,
 			"address": addr.String(),
@@ -410,4 +413,18 @@ func (coll *Collector) saveGlobalStats() {
 			coll.db.InsertGlobals(stat, time.Now(), site, domain)
 		}
 	}
+}
+
+// nodeIDOK: genau 12 Hexziffern, klein (Neanderfunk)
+func nodeIDOK(id string) bool {
+	if len(id) != 12 {
+		return false
+	}
+	for i := 0; i < len(id); i++ {
+		c := id[i]
+		if !(c >= '0' && c <= '9' || c >= 'a' && c <= 'f') {
+			return false
+		}
+	}
+	return true
 }

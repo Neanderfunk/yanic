@@ -25,6 +25,29 @@ type Nodes struct {
 	// Lokaler Zusatz (Neanderfunk): Aliase (aliases.go)
 	aliases     map[string]json.RawMessage // node_id -> nodeinfo-Patch
 	aliasesTime time.Time                  // Stand der Aliasdatei
+
+	// Lokaler Zusatz (Neanderfunk): letzter Neuaufbau der MAC-Zuordnung
+	zuordnungNeu time.Time
+}
+
+// zuordnungAlle: so oft wird die Zuordnung MAC -> Knoten neu aufgebaut
+// (Neanderfunk). Sie wuchs sonst mit jeder je gemeldeten MAC bis zum
+// Neustart; ein Knoten im Mesh konnte so den Speicher fuellen (Pruefung
+// 20.12.2026).
+const zuordnungAlle = time.Hour
+
+// zuordnungNeuAufbauen leert die Zuordnungen und liest sie aus den
+// bekannten Knoten neu, wie beim Start (load). Aufruf mit Lock.
+func (nodes *Nodes) zuordnungNeuAufbauen() {
+	nodes.ifaceToNodeID = make(map[string]string)
+	nodes.ifaceToLinkType = make(map[string]LinkType)
+	nodes.ifaceToLinkProtocol = make(map[string]LinkProtocol)
+	for _, node := range nodes.List {
+		if node.Nodeinfo != nil {
+			nodes.readIfaces(node.Nodeinfo, node.Neighbours, false)
+		}
+	}
+	nodes.zuordnungNeu = time.Now()
 }
 
 // NewNodes create Nodes structs
@@ -260,6 +283,11 @@ func (nodes *Nodes) expire() {
 			// set to offline
 			node.Online = false
 		}
+	}
+
+	// Neanderfunk: Zuordnung MAC -> Knoten stuendlich neu, siehe zuordnungAlle
+	if time.Since(nodes.zuordnungNeu) >= zuordnungAlle {
+		nodes.zuordnungNeuAufbauen()
 	}
 }
 
