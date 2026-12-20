@@ -1,6 +1,7 @@
 package influxdb
 
 import (
+	"math"
 	"strings"
 	"sync"
 	"time"
@@ -96,6 +97,9 @@ func Connect(configuration map[string]interface{}) (database.Connection, error) 
 	return db, nil
 }
 
+// maxTagWert: hoechste Laenge eines Tag-Werts in Byte (Neanderfunk)
+const maxTagWert = 256
+
 func sanitizeValues(tags models.Tags) models.Tags {
 	// https://docs.influxdata.com/influxdb/v2/reference/syntax/line-protocol/
 	// Line protocol does not support the newline character \n in tag or field values.
@@ -107,6 +111,11 @@ func sanitizeValues(tags models.Tags) models.Tags {
 			}
 			return ' '
 		}, string(tag.Value))
+		// Neanderfunk: Tag-Werte hoechstens 256 Byte; ueber 64 KiB lehnt die
+		// Bibliothek den Punkt ab (frueher Panic)
+		if len(cleaned_value) > maxTagWert {
+			cleaned_value = strings.ToValidUTF8(cleaned_value[:maxTagWert], "")
+		}
 
 		if cleaned_value != string(tag.Value) {
 			tags.SetString(string(tag.Key), cleaned_value)
@@ -131,9 +140,26 @@ func (conn *Connection) addPoint(name string, tags models.Tags, fields models.Fi
 
 	tags = sanitizeValues(tags)
 
+	// Neanderfunk: NaN und Inf kann das Line-Protokoll nicht; ein einziger
+	// solcher Wert liess yanic bisher per Panic abstuerzen (Pruefung
+	// 20.12.2026). Feld weglassen, Punkt trotzdem schreiben.
+	for k, v := range fields {
+		if f, ok := v.(float64); ok && (math.IsNaN(f) || math.IsInf(f, 0)) {
+			delete(fields, k)
+		} else if f, ok := v.(float32); ok && (math.IsNaN(float64(f)) || math.IsInf(float64(f), 0)) {
+			delete(fields, k)
+		}
+	}
+	if len(fields) == 0 {
+		return
+	}
+
 	point, err := client.NewPoint(name, tags.Map(), fields, t...)
 	if err != nil {
-		log.Panicf("could not save points: %s", err)
+		// Neanderfunk: verwerfen statt Panic; ein Knoten darf yanic nicht
+		// beenden koennen.
+		log.WithField("measurement", name).Warnf("could not save point: %s", err)
+		return
 	}
 	conn.points <- point
 }

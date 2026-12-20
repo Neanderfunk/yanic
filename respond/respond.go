@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"compress/flate"
 	"encoding/json"
+	"errors"
 	"io"
 	"net"
 
@@ -54,6 +55,11 @@ func NewRespone(res *data.ResponseData, addr *net.UDPAddr) (*Response, error) {
 	}, err
 }
 
+// MaxEntpackt: hoechste Groesse einer entpackten Antwort (Neanderfunk)
+const MaxEntpackt = 1 << 20
+
+var errZuGross = errors.New("entpackte Antwort groesser als 1 MiB, verworfen")
+
 func (res *Response) parse(customFields []CustomFieldConfig) (*data.ResponseData, error) {
 	// Deflate
 	deflater := flate.NewReader(bytes.NewReader(res.Raw))
@@ -62,9 +68,15 @@ func (res *Response) parse(customFields []CustomFieldConfig) (*data.ResponseData
 			log.WithError(err).Error("failed to close uncompression")
 		}
 	}()
-	jsonData, err := io.ReadAll(deflater)
+	// Neanderfunk: entpackt hoechstens MaxEntpackt Byte. Ohne Grenze wurden
+	// aus einem 8-KB-Paket 8 MB (Pruefung 20.12.2026); echte Antworten
+	// liegen weit unter 100 KB.
+	jsonData, err := io.ReadAll(io.LimitReader(deflater, MaxEntpackt+1))
 	if err != nil && err != io.ErrUnexpectedEOF {
 		return nil, err
+	}
+	if len(jsonData) > MaxEntpackt {
+		return nil, errZuGross
 	}
 
 	// Unmarshal
@@ -72,8 +84,12 @@ func (res *Response) parse(customFields []CustomFieldConfig) (*data.ResponseData
 	err = json.Unmarshal(jsonData, rdata)
 
 	rdata.CustomFields = make(map[string]interface{})
-	if !gjson.Valid(string(jsonData)) {
-		log.WithField("jsonData", jsonData).Info("JSON data is invalid")
+	if len(customFields) == 0 {
+		// Neanderfunk: gjson.Valid arbeitet rekursiv ohne Tiefengrenze; tief
+		// geschachtelte Klammern beendeten den Prozess mit einem
+		// Stack-Ueberlauf. Ohne custom_fields wird es nicht gebraucht.
+	} else if !json.Valid(jsonData) {
+		log.WithField("bytes", len(jsonData)).Info("JSON data is invalid")
 	} else {
 		jsonParsed := gjson.Parse(string(jsonData))
 		for _, customField := range customFields {

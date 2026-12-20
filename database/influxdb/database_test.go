@@ -93,10 +93,12 @@ func TestAddPoint(t *testing.T) {
 	assert.NotNil(tags)
 	assert.Equal(tags["nodeid"], "collected")
 
-	// Test panic if it was not possible to create a point
-	assert.Panics(func() {
+	// Neanderfunk: kein Panic mehr, wenn sich kein Punkt bilden laesst;
+	// der Punkt wird verworfen
+	assert.NotPanics(func() {
 		connection.addPoint("name", models.Tags{}, nil, time.Now())
 	})
+	assert.Len(connection.points, 0)
 }
 
 func TestAddPointWithInvalidCharacters(t *testing.T) {

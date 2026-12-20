@@ -3,7 +3,13 @@ package influxdb
 import (
 	"encoding/json"
 	"fmt"
+	"math"
+	"strings"
 	"testing"
+	"time"
+
+	"github.com/influxdata/influxdb1-client/models"
+	client "github.com/influxdata/influxdb1-client/v2"
 
 	"github.com/stretchr/testify/assert"
 
@@ -50,4 +56,26 @@ func TestUhrAbweichung(t *testing.T) {
 		}
 	}
 	assert.Equal(3, gesehen)
+}
+
+// Neanderfunk: NaN/Inf-Felder und ueberlange Tags fuehren nicht mehr zum
+// Panic; das Feld faellt weg, der Tag wird gekuerzt
+func TestPunktOhnePanic(t *testing.T) {
+	assert := assert.New(t)
+	conn := &Connection{config: map[string]interface{}{}, points: make(chan *client.Point, 2)}
+	tags := models.Tags{}
+	tags.SetString("hostname", strings.Repeat("x", 70000))
+	assert.NotPanics(func() {
+		conn.addPoint("node", tags, models.Fields{"a": math.Inf(1), "b": 1.0}, time.Now())
+	})
+	p := <-conn.points
+	f, _ := p.Fields()
+	_, da := f["a"]
+	assert.False(da)
+	assert.EqualValues(1.0, f["b"])
+	assert.LessOrEqual(len(p.Tags()["hostname"]), maxTagWert)
+	assert.NotPanics(func() {
+		conn.addPoint("node", models.Tags{}, models.Fields{"a": math.NaN()}, time.Now())
+	})
+	assert.Len(conn.points, 0)
 }
