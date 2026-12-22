@@ -1,7 +1,9 @@
 package influxdb
 
 import (
+	"errors"
 	"math"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -173,6 +175,23 @@ func (conn *Connection) Close() {
 	}
 }
 
+// schreiben sendet einen Batch und wiederholt ihn einmal, wenn die Verbindung
+// abriss (Neanderfunk). Die Datenbank schliesst unbenutzte Verbindungen nach
+// einer Weile (VictoriaMetrics: 1 Minute, -http.idleConnTimeout), und yanic
+// schreibt jede Minute: traf beides zusammen, fehlte der Batch mit bis zu 1000
+// Punkten (93 mal in 30 Tagen, 22.12.2026). net/http wiederholt einen POST
+// nicht von selbst. Doppelt angekommene Punkte haben denselben Zeitstempel und
+// ueberschreiben sich. Nach einem Timeout keine Wiederholung: die Datenbank ist
+// dann langsam, nicht die Verbindung weg.
+func (conn *Connection) schreiben(bp client.BatchPoints) error {
+	err := conn.client.Write(bp)
+	var netz *url.Error
+	if err != nil && errors.As(err, &netz) && !netz.Timeout() {
+		err = conn.client.Write(bp)
+	}
+	return err
+}
+
 // stores data points in batches into the influxdb
 func (conn *Connection) addWorker() {
 	bpConfig := client.BatchPointsConfig{
@@ -213,7 +232,7 @@ func (conn *Connection) addWorker() {
 		if bp != nil && (writeNow || closed || len(bp.Points()) >= batchMaxSize) {
 			log.WithField("count", len(bp.Points())).Info("saving points")
 
-			if err = conn.client.Write(bp); err != nil {
+			if err = conn.schreiben(bp); err != nil {
 				log.WithError(err).Error("not able to write batch of points")
 			}
 			writeNow = false
