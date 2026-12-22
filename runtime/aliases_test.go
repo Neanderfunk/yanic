@@ -134,3 +134,40 @@ func TestAliasOhneKonfigurationNichts(t *testing.T) {
 	assert.Equal("knoten", nodes.List["n1"].Nodeinfo.Hostname)
 	assert.Nil(nodes.List["n1"].NodeinfoOriginal)
 }
+
+// Solange ein Knoten antwortet, darf niemand seine nodeinfo ohne den Alias
+// sehen. Frueher lagen die Felder und der Alias unter zwei Sperren
+// (22.12.2026).
+func TestAliasOhneFenster(t *testing.T) {
+	pfad := filepath.Join(t.TempDir(), "aliases.json")
+	aliasDatei(t, pfad, `{"aabbccddeeff":{"nodeinfo":{"location":null}}}`, time.Now())
+	nodes := NewNodes(&NodesConfig{AliasesPath: pfad})
+	neuLaden(nodes)
+	nodes.Update("aabbccddeeff", meldung(t, "aabbccddeeff", "a", 51, 7))
+
+	antworten := make([]*data.ResponseData, 20000)
+	for i := range antworten {
+		antworten[i] = meldung(t, "aabbccddeeff", "a", 51, 7)
+	}
+	fertig := make(chan struct{})
+	go func() {
+		defer close(fertig)
+		for _, r := range antworten {
+			nodes.Update("aabbccddeeff", r)
+		}
+	}()
+	sichtbar := 0
+	for laeuft := true; laeuft; {
+		select {
+		case <-fertig:
+			laeuft = false
+		default:
+		}
+		nodes.RLock()
+		if nodes.List["aabbccddeeff"].Nodeinfo.Location != nil {
+			sichtbar++
+		}
+		nodes.RUnlock()
+	}
+	assert.Zero(t, sichtbar)
+}

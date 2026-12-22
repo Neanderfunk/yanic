@@ -88,6 +88,7 @@ func (nodes *Nodes) Update(nodeID string, res *data.ResponseData) *Node {
 	now := jsontime.Now()
 
 	nodes.Lock()
+	defer nodes.Unlock()
 	node := nodes.List[nodeID]
 
 	if node == nil {
@@ -99,7 +100,6 @@ func (nodes *Nodes) Update(nodeID string, res *data.ResponseData) *Node {
 	if res.Nodeinfo != nil {
 		nodes.readIfaces(res.Nodeinfo, res.Neighbours, true)
 	}
-	nodes.Unlock()
 
 	// Update wireless statistics
 	if statistics := res.Statistics; statistics != nil {
@@ -127,12 +127,12 @@ func (nodes *Nodes) Update(nodeID string, res *data.ResponseData) *Node {
 	node.CustomFields = res.CustomFields
 
 	// Lokaler Zusatz (Neanderfunk): Clients der Accesspoints beim Router abziehen
-	// und Aliase ueber die frisch gemeldete nodeinfo legen
-	nodes.Lock()
+	// und Aliase ueber die frisch gemeldete nodeinfo legen. Unter derselben
+	// Sperre wie die Felder oben: dazwischen sah eine Ausgabe den Knoten ohne
+	// seinen Alias (22.12.2026).
 	node.NodeinfoOriginal = nil
 	nodes.applyAlias(nodeID, node)
 	nodes.accessPointUpdate(nodeID, node)
-	nodes.Unlock()
 
 	return node
 }
