@@ -27,6 +27,11 @@ package influxdb
 //                (domainhelper: nur solange der Knoten den Teil meldet)
 //   nf_foreign_gateways  count  Tag peer_domain (Supernode-Instanzen, je fremde Domain)
 //   nf_foreign_gateways_sum  count  Summe; 0 bei {}, fehlt, wenn die Abfrage scheiterte
+//   node         nf.interventions.wifi_restarts, .reboots
+//                                                 Summe ueber alle Checks, auch 0;
+//                                                 fehlt bei Firmware ohne den Block
+//   nf_interventions  wifi_restarts (seit Boot), reboots (seit Firmware-Update)
+//                Tag check, nur Checks mit Eingriffen
 //   nf_nodeplacer  enabled (0/1), attempts, last_manifest_date (Unix-Zeit)
 //                Tag target (nodeinfo.software.nodeplacer, nur gesetzte Felder)
 //
@@ -53,6 +58,7 @@ const (
 	MeasurementNFNodeplacer  = "nf_nodeplacer"
 	MeasurementNFForeignGW   = "nf_foreign_gateways"
 	MeasurementNFForeignSum  = "nf_foreign_gateways_sum"
+	MeasurementNFEingriffe   = "nf_interventions"
 )
 
 // mitTags haengt nicht-leere Werte als Tags an eine Kopie
@@ -124,6 +130,10 @@ func nfNodeFields(nf *data.NeanderfunkStatistics, fields models.Fields) {
 		setze(fields, "nf.clients_ipv4.total", c.Total)
 		setze(fields, "nf.clients_ipv4.ddhcpd", c.DDHCPD)
 	}
+	if iv := nf.Interventions; iv != nil && !iv.Ungueltig {
+		fields["nf.interventions.wifi_restarts"] = summe(iv.WifiRestarts)
+		fields["nf.interventions.reboots"] = summe(iv.Reboots)
+	}
 }
 
 // nfPoints schreibt Ports, Sensoren und Radios als eigene Messungen
@@ -184,6 +194,9 @@ func (conn *Connection) nfPoints(nf *data.NeanderfunkStatistics, tags models.Tag
 	if dh := nf.DomainHelper; dh != nil {
 		conn.nfDomainHelper(dh, tags, t)
 	}
+	if iv := nf.Interventions; iv != nil && !iv.Ungueltig {
+		conn.nfInterventions(iv, tags, t)
+	}
 	if fg := nf.ForeignGateways; fg != nil {
 		summe := 0.0
 		for dom, n := range *fg {
@@ -192,6 +205,31 @@ func (conn *Connection) nfPoints(nf *data.NeanderfunkStatistics, tags models.Tag
 			summe += n
 		}
 		conn.addPoint(MeasurementNFForeignSum, tags, models.Fields{"count": summe}, t)
+	}
+}
+
+func summe(werte map[string]float64) float64 {
+	s := 0.0
+	for _, n := range werte {
+		s += n
+	}
+	return s
+}
+
+// nfInterventions schreibt je Check mit Eingriffen einen Punkt. Nullen stehen
+// nur in der Summe (Messung node), sonst gaebe es je Knoten ueber 60 Reihen.
+func (conn *Connection) nfInterventions(iv *data.NeanderfunkInterventions, tags models.Tags, t time.Time) {
+	je := map[string]models.Fields{}
+	for feld, werte := range map[string]map[string]float64{"wifi_restarts": iv.WifiRestarts, "reboots": iv.Reboots} {
+		for check, n := range werte {
+			if je[check] == nil {
+				je[check] = models.Fields{}
+			}
+			je[check][feld] = n
+		}
+	}
+	for check, f := range je {
+		conn.addPoint(MeasurementNFEingriffe, mitTags(tags, map[string]string{"check": check}), f, t)
 	}
 }
 

@@ -29,6 +29,8 @@ type NeanderfunkStatistics struct {
 	// batctl gwl, Schluessel Domainnummer, Wert Anzahl. {} heisst keine
 	// Bruecke, fehlt das Feld, ist die Abfrage gescheitert (nicht 0).
 	ForeignGateways *NeanderfunkForeignGateways `json:"foreign_gateways,omitempty"`
+	// Eingriffe der Checks, siehe interventions.go
+	Interventions *NeanderfunkInterventions `json:"interventions,omitempty"`
 }
 
 // NeanderfunkForeignGateways: fremde Domain -> Anzahl Gateways. Tolerant

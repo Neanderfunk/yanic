@@ -147,6 +147,9 @@ func (s *Statistics) bereinigen() {
 }
 
 func (nf *NeanderfunkStatistics) bereinigen() {
+	if iv := nf.Interventions; iv != nil && iv.Ungueltig {
+		nf.Interventions = nil
+	}
 	for k := range nf.Ethernet {
 		if len(nf.Ethernet) > maxEintrag {
 			delete(nf.Ethernet, k)
