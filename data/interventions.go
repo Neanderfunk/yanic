@@ -66,9 +66,9 @@ func (i *NeanderfunkInterventions) UnmarshalJSON(b []byte) error {
 		}
 		m := map[string]float64{}
 		for check, w := range werte {
-			var n float64
-			if checkNamen[check] && json.Unmarshal(w, &n) == nil && n >= 0 && n <= maxEingriffe {
-				m[check] = n
+			var n *float64 // Zeiger: null ist keine 0
+			if checkNamen[check] && json.Unmarshal(w, &n) == nil && n != nil && *n >= 0 && *n <= maxEingriffe {
+				m[check] = *n
 			}
 		}
 		return m
