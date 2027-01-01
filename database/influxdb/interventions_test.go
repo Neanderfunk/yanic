@@ -52,7 +52,7 @@ func TestInterventionsLeer(t *testing.T) {
 // Fremde Namen und unbrauchbare Werte fallen weg, der Rest bleibt
 func TestInterventionsFremd(t *testing.T) {
 	e := ivPunkte(t, `{"reboots":{"mesh_vpn":3,"02:00:00:00:00:01":1,"Mein WLAN":1,"MESH_VPN":1,
- "load":"5","bsses":-1,"bridges":0,"tmp_full":1e9,"psgmii":null,"watchdog":[1]}}`)
+ "load":"5","bsses":-1,"tmp_full":1e9,"psgmii":null,"watchdog":[1]}}`)
 	assert.Len(t, e, 2)
 	assert.EqualValues(t, 3, e["mesh_vpn"]["reboots"])
 	assert.EqualValues(t, 3, e["node"]["nf.interventions.reboots"])
@@ -69,7 +69,7 @@ func TestInterventionsFalscherTyp(t *testing.T) {
 
 // Zustandsdatei: schreiben und wieder lesen aendert nichts
 func TestInterventionsZustand(t *testing.T) {
-	for _, b := range []string{`{}`, `{"wifi_restarts":{"bsses":2},"reboots":{"mesh_vpn":3}}`} {
+	for _, b := range []string{`{}`, `{"wifi_restarts":{"bsses":2},"reboots":{"mesh_vpn":3,"load":0}}`} {
 		var iv data.NeanderfunkInterventions
 		assert.NoError(t, json.Unmarshal([]byte(b), &iv))
 		aus, err := json.Marshal(&iv)

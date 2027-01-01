@@ -107,6 +107,10 @@ func (nodes *Nodes) Update(nodeID string, res *data.ResponseData) *Node {
 		if node.Statistics != nil && node.Statistics.Wireless != nil && statistics.Wireless != nil {
 			statistics.Wireless.SetUtilization(node.Statistics.Wireless)
 		}
+		// Lokaler Zusatz (Neanderfunk): zurueckgesetzte Zaehler als 0 fuehren
+		if node.Statistics != nil && node.Statistics.Neanderfunk != nil && statistics.Neanderfunk != nil {
+			statistics.Neanderfunk.Interventions.NullenNach(node.Statistics.Neanderfunk.Interventions)
+		}
 	}
 
 	// Lokaler Zusatz (Neanderfunk): vertauschte Ortsangaben, siehe locationbox.go

@@ -31,7 +31,7 @@ package influxdb
 //                                                 Summe ueber alle Checks, auch 0;
 //                                                 fehlt bei Firmware ohne den Block
 //   nf_interventions  wifi_restarts (seit Boot), reboots (seit Firmware-Update)
-//                Tag check, nur Checks mit Eingriffen
+//                Tag check, nur Checks mit Eingriffen; nach einem Ruecksetzen 0
 //   nf_nodeplacer  enabled (0/1), attempts, last_manifest_date (Unix-Zeit)
 //                Tag target (nodeinfo.software.nodeplacer, nur gesetzte Felder)
 //
@@ -216,8 +216,9 @@ func summe(werte map[string]float64) float64 {
 	return s
 }
 
-// nfInterventions schreibt je Check mit Eingriffen einen Punkt. Nullen stehen
-// nur in der Summe (Messung node), sonst gaebe es je Knoten ueber 60 Reihen.
+// nfInterventions schreibt je Check mit Eingriffen einen Punkt. Checks ohne
+// Eingriff bleiben weg (sonst ueber 60 Reihen je Knoten), die Summe in der
+// Messung node steht immer.
 func (conn *Connection) nfInterventions(iv *data.NeanderfunkInterventions, tags models.Tags, t time.Time) {
 	je := map[string]models.Fields{}
 	for feld, werte := range map[string]map[string]float64{"wifi_restarts": iv.WifiRestarts, "reboots": iv.Reboots} {

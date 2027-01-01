@@ -30,7 +30,7 @@ var checkNamen = map[string]bool{
 	"wifi_blackout": true, "weeklyreboot": true, "other": true,
 }
 
-// NeanderfunkInterventions: Eingriffe je Check, nur Werte ab 1. WifiRestarts
+// NeanderfunkInterventions: Eingriffe je Check, Knoten melden nur Werte ab 1. WifiRestarts
 // zaehlt seit dem Boot, Reboots seit dem letzten Firmware-Update. Der Block
 // ist ab neanderfunk-respondd 4 immer da, {} heisst kein Eingriff; fehlt er,
 // kann die Firmware es nicht.
@@ -67,7 +67,7 @@ func (i *NeanderfunkInterventions) UnmarshalJSON(b []byte) error {
 		m := map[string]float64{}
 		for check, w := range werte {
 			var n float64
-			if checkNamen[check] && json.Unmarshal(w, &n) == nil && n >= 1 && n <= maxEingriffe {
+			if checkNamen[check] && json.Unmarshal(w, &n) == nil && n >= 0 && n <= maxEingriffe {
 				m[check] = n
 			}
 		}
@@ -76,4 +76,27 @@ func (i *NeanderfunkInterventions) UnmarshalJSON(b []byte) error {
 	i.WifiRestarts = lies("wifi_restarts")
 	i.Reboots = lies("reboots")
 	return nil
+}
+
+// NullenNach ergaenzt Checks, die alt noch kannte und die jetzt fehlen, mit 0.
+// Ein Knoten laesst einen zurueckgesetzten Zaehler weg. Ohne die 0 saehe ein
+// Zaehler, der danach wieder denselben Wert erreicht, in den Zeitreihen
+// unveraendert aus, und der Eingriff ginge verloren.
+func (i *NeanderfunkInterventions) NullenNach(alt *NeanderfunkInterventions) {
+	if i == nil || alt == nil || i.Ungueltig || alt.Ungueltig {
+		return
+	}
+	nullen := func(neu, alt map[string]float64) map[string]float64 {
+		for check := range alt {
+			if _, da := neu[check]; !da {
+				if neu == nil {
+					neu = map[string]float64{}
+				}
+				neu[check] = 0
+			}
+		}
+		return neu
+	}
+	i.WifiRestarts = nullen(i.WifiRestarts, alt.WifiRestarts)
+	i.Reboots = nullen(i.Reboots, alt.Reboots)
 }
